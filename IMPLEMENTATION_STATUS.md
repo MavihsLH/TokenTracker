@@ -171,3 +171,9 @@ Use this structure; remove no prior evidence unless correcting it explicitly.
 - Adapted the runner and brackets from `Design/Logo/logo.svg` in `icon.svg`, sized the sidebar image in `index.html` and added image decoding coverage in `tools/browser_smoke.py`. The original artwork is unchanged.
 - Passed 27 Python tests, 5 frontend tests and 3 synthetic Chrome smoke tests. Inspected the sidebar and a 16px preview at 1366×768 under Light, Dark and both System preferences. Git metadata is absent, so `git diff --check` could not run.
 - Phase 7 audit and Phase 8 review remain open.
+
+## README refresh (2026-12-16)
+
+- Updated README.md, added Design/Logo/logo-dark.svg and linked the screenshots and WebM recordings in Design/Showcase. Sampled both recordings and inspected light and dark screenshots.
+- Working tree passed 29 Python tests, 5 frontend tests and 4 synthetic Chrome smoke tests. These counts include pending local export work. The published README keeps general memory guidance until that change lands.
+- Next step is to publish the export limit with its implementation. Independent review remains pending.
