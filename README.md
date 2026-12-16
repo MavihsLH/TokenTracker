@@ -20,11 +20,13 @@
   <img src="Design/Showcase/01-overview-light.png" alt="Overview showing daily token usage, cached input, output, reasoning and recorded Codex quotas">
 </picture>
 
-A short prompt can lead to a surprisingly large request. An agent might read several files, run a test suite, then carry the results into its next model call. Token Tracker puts the recorded token counts alongside those steps so you can see where the context grew.
+Ever typed "fix this test" and wondered where all those tokens went? (o_O) An agent might read several files, run a test suite, then carry the results into its next model call. Token Tracker puts the recorded token counts alongside those steps so you can see where the context grew.
 
 It reads local history in place and serves the dashboard on loopback. **Python 3.11 or newer** is the only runtime dependency. You can use it offline without an API key or a package install.
 
 ## Quick start
+
+Ready to take a look? (^_^)/
 
 On Windows, double-click **Token Tracker.cmd**. The launcher opens the running dashboard on port 8765 or starts a new one.
 
@@ -139,3 +141,9 @@ The server uses the Python standard library. The browser UI uses plain HTML, CSS
 - `node --test tests/test_frontend.mjs` runs frontend checks (tested with Node 24).
 - `python -m tools.browser_smoke` uses Python Playwright and installed Chrome with a fresh profile, synthetic history and a simulated clipboard.
 - `python -m tools.benchmark` measures first and unchanged scans, selection and JSON export for 50 and 5,000 synthetic turns.
+
+## Open source and credits
+
+Token Tracker is fully open source. If you build something with it, I'd love to see what you make. (^-^)
+
+Credit is optional. If you'd like to give me a shout-out, a link to [@MavihsLH](https://github.com/MavihsLH) or [this repository](https://github.com/MavihsLH/TokenTracker) is plenty.

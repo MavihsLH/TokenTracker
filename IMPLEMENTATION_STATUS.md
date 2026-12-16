@@ -177,3 +177,7 @@ Use this structure; remove no prior evidence unless correcting it explicitly.
 - Updated README.md, added Design/Logo/logo-dark.svg and linked the screenshots and WebM recordings in Design/Showcase. Sampled both recordings and inspected light and dark screenshots.
 - Working tree passed 29 Python tests, 5 frontend tests and 4 synthetic Chrome smoke tests. These counts include pending local export work. The published README keeps general memory guidance until that change lands.
 - Next step is to publish the export limit with its implementation. Independent review remains pending.
+
+### README follow-up
+
+- Added kaomojis and an optional credit link to README.md. Checked the documentation diff. No runtime changes or test rerun for this edit. A standalone license is pending owner selection.
