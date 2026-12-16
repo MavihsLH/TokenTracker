@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none"
+     stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <title>Token Tracker</title>
+  <!-- Compact version of Design/Logo/logo.svg for the sidebar and browser tab. -->
+  <style>
+    svg { color: #17181b }
+    .brackets { stroke: #0066cc }
+    @media (prefers-color-scheme: dark) {
+      svg { color: #f3f4f7 }
+      .brackets { stroke: #69aeff }
+    }
+  </style>
+  <path class="brackets" d="M10 10 2 20l8 10M30 10l8 10-8 10"/>
+  <circle cx="22" cy="10" r="2.6" fill="currentColor"/>
+  <path stroke="currentColor" d="M13 18l3-3h7l3 3h3
+    M20 15l-2 5q-.5 1.5 1 2.5l4 3V31
+    M17 25l-2 3h-2"/>
+</svg>

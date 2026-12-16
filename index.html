@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en" data-theme="system" data-detail="simple">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Token Tracker</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#mainContent">Skip to main content</a>
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+    <div class="sidebar-top">
+      <div class="brand">
+        <img src="/icon.svg" width="38" height="38" alt="">
+        <span>Token Tracker</span>
+      </div>
+      <button class="btn-icon mobile-only" id="closeMenuBtn" aria-label="Close navigation menu"></button>
+    </div>
+
+    <nav class="nav-list" id="primaryNav" aria-label="Main views">
+      <button type="button" class="nav-item active" data-view="overview" aria-current="page">
+        <span class="nav-icon" data-size="19" data-icon="overview"></span>
+        <span>Overview</span>
+      </button>
+      <button type="button" class="nav-item" data-view="activity">
+        <span class="nav-icon" data-size="19" data-icon="activity"></span>
+        <span>Activity</span>
+      </button>
+      <button type="button" class="nav-item" data-view="analytics">
+        <span class="nav-icon" data-size="19" data-icon="analytics"></span>
+        <span>Analytics</span>
+      </button>
+      <button type="button" class="nav-item" data-view="insights">
+        <span class="nav-icon" data-size="19" data-icon="bulb"></span>
+        <span>Insights</span>
+        <span class="nav-badge" id="navInsightCount" hidden>0</span>
+      </button>
+      <button type="button" class="nav-item" data-view="settings">
+        <span class="nav-icon" data-size="19" data-icon="settings"></span>
+        <span>Settings</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="mode-switch-group">
+        <span class="sidebar-label">Detail level</span>
+        <div class="seg seg-full" id="detailModeSeg" role="group" aria-label="Detail mode">
+          <button type="button" data-value="simple" class="on" aria-pressed="true">Simple</button>
+          <button type="button" data-value="detailed" aria-pressed="false">Detailed</button>
+        </div>
+      </div>
+      <div class="sidebar-actions">
+        <button type="button" class="btn btn-subtle btn-full" id="openGlossaryBtn">
+          <span data-icon="info"></span>
+          <span>Token &amp; cost guide</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div class="topbar-main">
+        <div class="topbar-title-group">
+          <button type="button" class="btn-icon mobile-only" id="openMenuBtn" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation menu" data-icon="menu"></button>
+          <h1 id="viewTitle">Overview</h1>
+        </div>
+
+        <div class="topbar-controls">
+          <div class="seg" id="providerSeg" role="group" aria-label="Provider filter">
+            <button type="button" data-value="all" class="on" aria-pressed="true">All providers</button>
+            <button type="button" data-value="codex" aria-pressed="false">Codex</button>
+            <button type="button" data-value="antigravity" aria-pressed="false">Antigravity</button>
+          </div>
+
+          <label class="control-select wrapping-select" title="Filter by project">
+            <span id="projectLabel" aria-hidden="true">All projects</span>
+            <span class="sr-only">Project</span>
+            <select id="globalProjectSelect" aria-label="Filter by project">
+              <option value="">All projects</option>
+            </select>
+          </label>
+
+          <label class="control-select" title="Filter by date range">
+            <span class="sr-only">Date range</span>
+            <select id="globalRangeSelect" aria-label="Date range">
+              <option value="1">Today</option>
+              <option value="7">Last 7 days</option>
+              <option value="30" selected>Last 30 days</option>
+              <option value="90">Last 90 days</option>
+              <option value="0">All time</option>
+              <option value="custom">Custom dates…</option>
+            </select>
+          </label>
+
+          <div class="custom-dates" id="customDatesBar" hidden>
+            <label>
+              <span class="sr-only">Start date</span>
+              <input type="date" id="customDateFrom" aria-label="Start date (inclusive)">
+            </label>
+            <span class="muted">to</span>
+            <label>
+              <span class="sr-only">End date</span>
+              <input type="date" id="customDateTo" aria-label="End date (inclusive)">
+            </label>
+          </div>
+
+          <button type="button" class="btn btn-primary" id="headerExportBtn">
+            <span data-icon="download"></span>
+            <span>Export</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="status-strip" id="statusStrip" role="status" aria-live="polite">
+        <button type="button" class="live-toggle" aria-pressed="true" id="liveToggleBtn" title="Pause automatic 10-second refresh">
+          <span class="live-dot" id="liveDot"></span>
+          <span id="liveLabel">Live</span>
+        </button>
+        <button type="button" class="btn-icon" id="refreshNowBtn" aria-label="Refresh local data now" title="Refresh now" data-icon="refresh"></button>
+        <span id="statusSummaryText">Scanning local activity…</span>
+        <button type="button" class="link-btn" id="statusDiagnosticsBtn">Diagnostics</button>
+      </div>
+    </header>
+
+    <main id="mainContent" class="main-content" tabindex="-1">
+      <div id="viewContainer" class="view-container">
+        <div class="loading-panel">Reading local session metadata…</div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Universal Export Dialog -->
+<dialog id="exportDialog" class="modal modal-export" aria-labelledby="exportDialogTitle">
+  <div class="modal-shell" id="exportDialogContent"></div>
+</dialog>
+
+<!-- Educational Glossary & Illustrative Token Flow Dialog -->
+<dialog id="infoDialog" class="modal modal-info" aria-labelledby="infoDialogTitle">
+  <div class="modal-shell" id="infoDialogContent"></div>
+</dialog>
+
+<!-- Mobile / Narrow Inspector Drawer Dialog -->
+<dialog id="inspectorDialog" class="modal modal-inspector" aria-label="Prompt execution inspector">
+  <div class="modal-shell" id="inspectorDialogContent"></div>
+</dialog>
+
+<!-- Transient Accessible Toast -->
+<div id="toastRegion" class="toast" role="status" aria-live="polite" hidden></div>
+<!-- Chart / Metric Popover -->
+<div id="popoverRegion" class="popover" role="tooltip" hidden></div>
+</body>
+</html>
