@@ -2403,6 +2403,35 @@ function settingsGroup(id, glyph, title, content) {
   </details>`;
 }
 
+function mcpConnectionRow(host, title, connection) {
+  const status = connection?.status || 'unknown';
+  const canChange = ['configured', 'disconnected', 'outdated'].includes(status);
+  const action = status === 'configured' ? 'mcp_disconnect' : 'mcp_connect';
+  const statusLabel = status === 'configured'
+    ? 'Configured — starts when the agent host uses it.'
+    : status === 'outdated'
+      ? 'Configuration needs an update.'
+    : status === 'disconnected'
+      ? 'Not configured.'
+      : status === 'conflict'
+        ? 'A different server uses the managed name. No changes were made.'
+        : status === 'error'
+          ? 'Configuration could not be checked.'
+          : 'Status unavailable.';
+  return `<div class="setting-row">
+    <div>
+      <strong>${esc(title)}</strong>
+      <span>${statusLabel}</span>
+      ${connection?.config_path ? `<code class="small">${esc(connection.config_path)}</code>` : ''}
+      ${connection?.message ? `<span class="small">${esc(connection.message)}</span>` : ''}
+    </div>
+    <button type="button" class="btn ${action === 'mcp_connect' ? 'btn-primary' : ''}"
+      data-mcp-action="${action}" data-mcp-host="${host}" ${canChange ? '' : 'disabled'}>
+      ${status === 'outdated' ? 'Update' : action === 'mcp_connect' ? 'Connect' : 'Disconnect'}
+    </button>
+  </div>`;
+}
+
 export function renderSettings(container, callbacks) {
   const sData = appState.settingsData;
   const diag = appState.diagnosticsData;
@@ -2417,6 +2446,7 @@ export function renderSettings(container, callbacks) {
   const modelAliases = sData.state?.model_aliases || {};
   const catalogRecs = sData.pricing_catalog?.records || [];
   const projects = (sData.projects || []).filter((p) => !p.is_unknown);
+  const mcpConnections = sData.mcp_connections || {};
 
   const expanded = Array.from(container.querySelectorAll('.settings-group[open]'), (group) => group.id);
 
@@ -2447,6 +2477,13 @@ export function renderSettings(container, callbacks) {
           </span>
           <input type="checkbox" role="switch" id="setSearchToolResCb" ${appState.searchIncludeToolResults ? 'checked' : ''}>
         </label>
+      </div>
+
+      <h2 class="section-title">Agent connections</h2>
+      <div class="grouped-list">
+        ${mcpConnectionRow('vscode', 'VS Code Copilot', mcpConnections.vscode)}
+        ${mcpConnectionRow('antigravity', 'Antigravity IDE / CLI', mcpConnections.antigravity)}
+        <p class="small muted">Connect writes the Token Tracker server entry to that app's user-level MCP config. The agent host starts it on demand; reload its MCP servers or restart the host if needed. Disconnect removes only the managed Token Tracker entry and does not change other servers.</p>
       </div>
 
       <h2 class="section-title">Activity and estimates</h2>
@@ -2574,6 +2611,26 @@ export function renderSettings(container, callbacks) {
     diagnostics.querySelector('summary').focus();
     diagnostics.scrollIntoView({ block: 'start' });
   }
+
+  container.querySelectorAll('[data-mcp-action]').forEach((button) => {
+    button.onclick = async () => {
+      const action = button.dataset.mcpAction;
+      const host = button.dataset.mcpHost;
+      const title = host === 'vscode' ? 'VS Code Copilot' : 'Antigravity IDE / CLI';
+      button.disabled = true;
+      try {
+        const result = await apiPost('/api/v2/settings', { action, host });
+        await callbacks.reloadSettings();
+        const connected = result.connection?.status === 'configured';
+        showToast(connected
+          ? `${title} MCP configured. Reload the host's MCP servers if it does not appear yet.`
+          : `${title} MCP configuration removed. Reload the host to apply.`);
+      } catch (err) {
+        showToast(err.message);
+        button.disabled = false;
+      }
+    };
+  });
 
   container.querySelector('#rebuildIndexBtn').onclick = async () => {
     try {

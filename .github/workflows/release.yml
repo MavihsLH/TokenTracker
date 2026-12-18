@@ -1,0 +1,50 @@
+name: Windows release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install packager
+        run: python -m pip install pyinstaller==6.22.3
+      - name: Build standalone executable
+        shell: pwsh
+        run: >-
+          python -m PyInstaller --noconfirm --clean --onefile --console
+          --name TokenTracker-windows-x64
+          --add-data "$PWD\index.html;."
+          --add-data "$PWD\style.css;."
+          --add-data "$PWD\app.js;."
+          --add-data "$PWD\ui;ui"
+          --add-data "$PWD\icon.svg;."
+          --add-data "$PWD\pricing.json;."
+          --distpath dist
+          --workpath build\pyinstaller
+          --specpath build\pyinstaller
+          app.py
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $releaseArgs = @(
+            "release", "create", "$env:GITHUB_REF_NAME",
+            "dist\TokenTracker-windows-x64.exe",
+            "--title", "Token Tracker $env:GITHUB_REF_NAME",
+            "--notes", "Windows x64 preview. Self-contained; no Python install required. Reads local provider history and does not upload it. Keep the console window open while running."
+          )
+          if ($env:GITHUB_REF_NAME -match "-(preview|alpha|beta|rc)") {
+            $releaseArgs += "--prerelease"
+          }
+          gh @releaseArgs

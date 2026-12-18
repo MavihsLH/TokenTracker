@@ -1,6 +1,6 @@
 # Token Tracker 2.0 — Delivery plan
 
-Status: initial plan, not completed work. Read `SPECIFICATION.md`, `DATA_SCHEMA.md` and `DESIGN.md` for acceptance contracts. Priorities: P0 correctness/privacy/exports; P1 profiler, approachable UI, core analytics and insights; P2 advanced analytics/settings/reports; P3 conditional enhancements. Deliver independently runnable increments. Use one primary editing agent; independent review is read-only initially.
+Status: Phases 0–7 implemented and verified; Phase 8 independent review pending. Read `SPECIFICATION.md`, `DATA_SCHEMA.md` and `DESIGN.md` for acceptance contracts. Priorities: P0 correctness/privacy/exports; P1 profiler, approachable UI, core analytics and insights; P2 advanced analytics/settings/reports; P3 conditional enhancements. Deliver independently runnable increments. Use one primary editing agent; independent review is read-only initially.
 
 ## Phase 0 — Establish baseline
 
@@ -29,7 +29,7 @@ Gate: original tests pass or migrated assertions retain identical behavior; new 
 - [x] Canonical scope/selection resolver: prompt, multi-prompt, step, tool/result, session, project, model, provider, filtered view, dates, all history, reports. Explicit whole-turn vs matching-steps scope. Snapshot consistency across preview and download.
 - [x] Content selection and privacy transformation independent of visible table columns; full content retrieval; redaction preview, warnings, omit sensitive raw details by default.
 - [x] Markdown/AI Analysis, JSON envelope, CSV/related CSV ZIP, offline HTML serializers; stable IDs, manifest, UTF-8, safe escaping and formula protections.
-- [ ] Export dialog and presets, selected counts, size where practical, copy and download; export from prompt/step/tool inspector and tables; preserve selections and choices across refresh.
+- [x] Export dialog and presets, selected counts, size where practical, copy and download; export from prompt/step/tool inspector and tables; preserve selections and choices across refresh.
 - [x] Test exact totals/content of every format/scope, long prompt, mixed-model scope, missing results, redaction, Unicode, injection, empty/large selection, changed dataset.
 
 Gate: open a single prompt and export that full prompt with selected tool usage, without unrelated history. Preview and downloaded records agree. Per-tool export never assigns shared step cost as exact tool cost. No remote transfer. Existing CSV use case retained.
@@ -47,9 +47,9 @@ Gate: synthetic multi-step/parallel fixture is inspectable; tool associations la
 
 - [x] Refactor `dashboard.js` into focused ES modules; update asset routing allowlist and CSP safely. Shared state, canonical filters, version guards, consistent components and formatters.
 - [x] Navigation Overview/Activity/Analytics/Insights/Settings; global provider/project/date filters and All providers; persistent split-view inspector, search, multi-select and export entry points.
-- [x] Light/dark/system design tokens and responsive layout; preserve existing useful charts and quotas; improve missing/partial/stale states. *(Implemented; Chrome layout and keyboard smoke passed. Full contrast audit pending.)*
+- [x] Light/dark/system design tokens and responsive layout; preserve existing useful charts and quotas; improve missing/partial/stale states. *(Implemented; Chrome light/dark WCAG AA contrast and responsive checks passed.)*
 - [x] Simple/Detailed modes, inline what/why/action help, glossary and explicitly illustrative token-flow explanation.
-- [ ] Verify keyboard interactions and focus, reduced motion, charts, narrow widths, refresh/provider switching, no race between stale requests and selected detail.
+- [x] Verify keyboard interactions and focus, reduced motion, charts, narrow widths, refresh/provider switching, no race between stale requests and selected detail.
 
 Gate: desktop browser flows, 1366×768 and 1920×1080, light/dark and narrow layout verified when tools permit. No blank destinations or fake controls: expose only functioning views until later phases arrive. UI totals reconcile with exports.
 
@@ -77,10 +77,12 @@ Gate: scenario math, date boundaries, snapshot history, annotation persistence, 
 - [x] Measure index/scan/query/export performance with synthetic small and large histories. Consider persistent rebuildable SQLite index only if useful, benchmark before/after and document storage/privacy. Separate settings and annotations from rebuildable cache.
 - [x] Evaluate optional desktop notifications and tray integration; retain simple launcher and zero-install core. Do not introduce large dependencies just to meet a checkbox.
 - [x] Evaluate additional adapters only with reliable source format evidence/fixtures. Defer unsupported integrations explicitly.
-- [ ] Security audit: loopback, Host/Origin, headers/CSP, traversal, arbitrary file access, CSRF/local requests, XSS/HTML/CSV/Markdown escaping, data exposure, export size bounds, untrusted source handling.
-- [ ] Accessibility, UI/performance regression, Windows path/launcher review, docs and diagnostics. Update existing README only after verified features.
+- [x] Security audit: loopback, Host/Origin, headers/CSP, traversal, arbitrary file access, CSRF/local requests, XSS/HTML/CSV/Markdown escaping, data exposure, export size bounds, untrusted source handling.
+- [x] Accessibility, UI/performance regression, Windows path/launcher review, docs and diagnostics. Update existing README only after verified features.
+- [x] Add a standard-library, read-only stdio MCP bridge to the running loopback API; keep source content opt-in and bounded.
+- [x] Add Settings controls to manage the named MCP entry in VS Code Copilot Global and Antigravity user configurations without overwriting unrelated entries.
 
-Gate: all feasible tests pass; performance limits, unsupported provider features and conditional deferrals documented. No advertised nonfunctional features.
+Gate: all feasible tests pass; performance limits, unsupported provider features and conditional deferrals documented. No advertised nonfunctional features. MCP verification uses synthetic data and does not replace a real Copilot client setup check.
 
 ## Phase 8 — Independent review and correction
 

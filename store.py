@@ -1566,7 +1566,7 @@ class Repository:
             "is_stale": tr.is_stale,
         }
 
-    def get_turn_detail(self, turn_id: str) -> dict[str, Any] | None:
+    def get_turn_detail(self, turn_id: str, *, include_content: bool = True) -> dict[str, Any] | None:
         """Full structured execution profiler payload for a single turn, with lazy content metadata for large tool bodies."""
         with self._lock:
             tr = self.turns.get(turn_id)
@@ -1579,8 +1579,17 @@ class Repository:
                 return None
 
             summary = self.serialize_turn_summary(tr)
+            if not include_content:
+                summary["prompt"]["preview"] = None
+                annotation = summary.get("annotation")
+                if isinstance(annotation, dict):
+                    summary["annotation"] = {key: value for key, value in annotation.items() if key != "notes"}
             # Include full prompt inline up to 64KB (with content endpoint fallback if larger)
-            p_content_obj = self.get_content(tr.prompt_content_id) if tr.prompt_content_id else None
+            p_content_obj = (
+                self.get_content(tr.prompt_content_id)
+                if include_content and tr.prompt_content_id
+                else None
+            )
             if p_content_obj:
                 inline_limit = 65536
                 full_txt = p_content_obj["content"] or ""
@@ -1605,7 +1614,7 @@ class Repository:
                 c_meta = self.contents.get(r.content_id) if r.content_id else None
                 inline_text: str | None = None
                 inline_truncated = False
-                if c_meta and c_meta.full_text is not None:
+                if include_content and c_meta and c_meta.full_text is not None:
                     if len(c_meta.full_text) <= 4096:
                         inline_text = c_meta.full_text
                     else:
@@ -1616,7 +1625,7 @@ class Repository:
                     "order": r.order,
                     "source_call_id": r.source_call_id,
                     "content_id": r.content_id,
-                    "preview": r.preview,
+                    "preview": r.preview if include_content else None,
                     "inline_content": inline_text,
                     "inline_truncated": inline_truncated,
                     "byte_length": r.byte_length,
@@ -1624,7 +1633,7 @@ class Repository:
                     "exit_code": r.exit_code,
                     "exit_code_provenance": r.exit_code_provenance,
                     "is_error": r.is_error,
-                    "error_preview": r.error_preview,
+                    "error_preview": r.error_preview if include_content else None,
                     "timestamp": r.timestamp,
                     "duration_ms": r.duration_ms,
                     "duration_provenance": r.duration_provenance,
@@ -1635,7 +1644,7 @@ class Repository:
                 a_meta = self.contents.get(c.args_content_id) if c.args_content_id else None
                 inline_args: str | None = None
                 inline_truncated = False
-                if a_meta and a_meta.full_text is not None:
+                if include_content and a_meta and a_meta.full_text is not None:
                     if len(a_meta.full_text) <= 4096:
                         inline_args = a_meta.full_text
                     else:
@@ -1649,7 +1658,7 @@ class Repository:
                     "original_name": c.original_name,
                     "display_name": c.display_name,
                     "category": c.category,
-                    "target_preview": c.target_preview,
+                    "target_preview": c.target_preview if include_content else None,
                     "args_content_id": c.args_content_id,
                     "inline_arguments": inline_args,
                     "arguments_inline_truncated": inline_truncated,
@@ -1737,9 +1746,15 @@ class Repository:
                         "assistant_message": (
                             {
                                 "content_id": a_meta.id,
-                                "preview": a_meta.preview,
-                                "inline_content": a_meta.full_text if (a_meta.full_text and len(a_meta.full_text) <= 8192) else None,
-                                "inline_truncated": bool(a_meta.full_text and len(a_meta.full_text) > 8192),
+                                "preview": a_meta.preview if include_content else None,
+                                "inline_content": (
+                                    a_meta.full_text
+                                    if (include_content and a_meta.full_text and len(a_meta.full_text) <= 8192)
+                                    else None
+                                ),
+                                "inline_truncated": bool(
+                                    include_content and a_meta.full_text and len(a_meta.full_text) > 8192
+                                ),
                                 "char_length": a_meta.char_length,
                                 "availability": AVAIL_PRESENT,
                             }

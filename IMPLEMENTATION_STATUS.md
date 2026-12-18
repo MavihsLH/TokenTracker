@@ -1,27 +1,28 @@
 # Token Tracker 2.0 — Implementation status
 
-Last initialized: 2026-12-16. This file is a starting checkpoint prepared from the supplied Repomix snapshot, not a report of v2 implementation in the live repository. Update it after every verified increment. Do not mark items complete based solely on specification text.
+Last updated: 2026-12-17. Living checkpoint of actual verified v2 implementation in the live repository. Update after every verified increment; do not mark items complete based solely on specification text.
 
 ## Current state
 
-- Current phase: Phase 7 in progress. See the latest work log for Chrome coverage and remaining audit tasks.
-- V2 implementation: backend (`schema.py`, `pricing.py`, `usage.py`, `antigravity.py`, `store.py`, `exports.py`, `analytics.py`, `app.py`) and modular frontend (`index.html`, `style.css`, `app.js`, `ui/*.js`) in place. The obsolete dashboard script and its asset route have been retired.
-- Existing baseline: local standard-library HTTP server (`Python 3.13.12`), Codex JSONL and Antigravity SQLite/protobuf readers, in-memory incremental index, vanilla JS charts and filters, prompt waterfall, basic deterministic insight carousel, API-equivalent costs, latest Codex quota snapshots, table-derived CSV, Windows launcher (`Token Tracker.cmd`).
-- Checkout note: live workspace at `c:\Users\shiva\OneDrive\Documents\Learning\Others\TokenTracker` is not a Git repository (`fatal: not a git repository`), containing the source, specification documents and v2 modules.
+- Current phase: Phases 0–7 completed and verified; ready for Phase 8 independent read-only review (`REVIEW.md`). A local read-only MCP bridge is implemented and verified against synthetic loopback data.
+- V2 implementation: backend (`schema.py`, `pricing.py`, `usage.py`, `antigravity.py`, `store.py`, `exports.py`, `analytics.py`, `app.py`) and modular frontend (`index.html`, `style.css`, `app.js`, `ui/*.js`) in place. The obsolete `dashboard.js` script and its asset route have been retired.
+- MCP: `mcp_server.py` exposes read-only MCP tools over stdio and the running `127.0.0.1` v2 API. Source text is omitted unless explicitly requested; long content can be fetched in bounded sections.
+- MCP setup: Settings can add/remove the Token Tracker entry for VS Code Copilot Global and Antigravity IDE/CLI user configs. Configured status reflects the file entry, not a live agent-host connection.
+- Windows release: a PyInstaller one-file build and tag-triggered GitHub Actions release workflow are being prepared. The app's assets and bundled MCP mode are included so release builds don't require a separate Python install.
 
 ## Phase checkpoints
 
 | Phase | Status | Evidence / next work |
 |---|---|---|
-| 0 Baseline | Completed & verified | 5/5 baseline unit tests passed (0.062s); synthetic loopback server & security guards verified |
-| 1 Data/parser/pricing foundation | Completed & verified | 13/13 unit tests passed (`test_tracker.py` + `test_phase1.py`); canonical entities, reconciliation, bounds, Decimal pricing, stale handling, `/api/v2/*` verified |
-| 2 Modular exports | Implemented | Backend tests and Chrome single-prompt Markdown copy/download verified |
-| 3 Profiler and tools | Implemented & tested | `analytics.py` tools rollups, `/api/v2/turns/<id>` profiler, lazy content; `test_analytics_and_advanced.py` |
-| 4 Shell and education | Chrome smoke passed | Desktop screenshots inspected, narrow widths and keyboard flow tested. Contrast audit pending |
-| 5 Analytics and insights | Implemented & tested | 9 deterministic rules, thresholds, dismissal, subagent set-union, period comparison |
-| 6 Advanced features | Implemented & tested | compare, simulator (manual tier rejection), quota projection/staleness, search scopes, annotations persistence, project merge, weekly/monthly reports |
-| 7 Hardening/conditional features | In progress | Synthetic benchmark and HTTP tests added. Resource and accessibility review remains |
-| 8 Review and resolution | Not started | reviewer creates REVIEW.md after implementation |
+| 0 Baseline | Completed & verified | 5/5 baseline unit tests passed; synthetic loopback server & security guards verified |
+| 1 Data/parser/pricing foundation | Completed & verified | 13/13 unit tests (`test_tracker.py` + `test_phase1.py`); canonical entities, reconciliation, bounds, Decimal pricing, stale handling, `/api/v2/*` verified |
+| 2 Modular exports | Completed & verified | `test_phase2.py`, `test_server.py` (50 MiB pre-serialization export bounds), and Chrome table/prompt/step/tool export copy/download verified |
+| 3 Profiler and tools | Completed & verified | `analytics.py` tools rollups, `/api/v2/turns/<id>` profiler, lazy large payloads, Chrome step/tool inspection verified |
+| 4 Shell and education | Completed & verified | ES modules, 5/5 Node tests, Chrome light/dark WCAG AA contrast, reduced motion, responsive widths, empty roots, keyboard export & focus restore verified |
+| 5 Analytics and insights | Completed & verified | 9 deterministic rules, thresholds, dismiss/restore, Antigravity project recovery/assignment, subagent set-union, period comparison verified |
+| 6 Advanced features | Completed & verified | compare, simulator (manual tier rejection), quota projection/staleness, search scopes, annotations persistence, project merge, weekly/monthly reports verified |
+| 7 Hardening/conditional features | Completed & verified | 29 Python tests, 5 Node tests, 4 Chrome smoke/contrast tests, synthetic benchmark, pre-serialization 50 MiB export bounds, conditional deferrals documented |
+| 8 Review and resolution | Not started | Independent reviewer creates `REVIEW.md` per `AGENT_PROMPTS.md` §4 |
 
 ## Baseline verification
 
@@ -41,20 +42,20 @@ Result: 5 tests passed; no failures or errors. Test cases:
 
 This validates only the included synthetic fixtures. The live Windows checkout, real provider history, rendered UI, current pricing and undocumented provider mappings were not verified. The coding agent must rerun tests and establish its own baseline in the actual repository.
 
-## Known baseline gaps to investigate
+## Original v1 baseline gaps (resolved in v2)
 
-| Area | Observed limitation / risk | Verification needed |
+| Area | Original v1 limitation | V2 resolution |
 |---|---|---|
-| Export | `dashboard.js` exports displayed table columns; prompt summaries capped at 500 chars; `call_label` caps target at 320 chars | full-content canonical export and selection parity |
-| Tool evidence | Codex keeps name/preview, not full result/assistant bodies; Antigravity query loads prompt payloads only | actual supported source fields and ID association |
-| Reconciliation | Codex uses a `recorded` flag plus cumulative counter fallback | delayed/multiple mirrors, IDs, counter resets |
-| Accounting | existing nonnegative check and clamped fresh calculation do not enforce all relationships | preserve raw/invalid values, provider semantics |
-| Projects | Codex uses cwd basename; Antigravity project not populated in parser | reliable workspace identity, explicit unknown |
-| Quotas | latest slot snapshot only | comparable timestamped history and stale state |
-| Pricing | array rates and hardcoded tier/date rules; current values not verified here | versioned migration, official source checks |
-| Refresh | changed unreadable files can retain old parsed rows | stale last-successful data, UI race checks |
-| Search | summary preview search | full-text scope and sensitive indexing choice |
-| UI | main dashboard combines state/rendering/exports in one JS file | modular architecture, accessible views and browser testing |
+| Export | `dashboard.js` exported displayed table columns; 500-char prompt / 320-char target caps | Canonical `exports.py` with 4 formats, full-text retrieval, redaction preview, 50 MiB bounds |
+| Tool evidence | Codex kept preview only; Antigravity loaded prompt payloads only | Codex full args/results/exit codes/durations with lazy fetch; Antigravity unsupported fields explicit |
+| Reconciliation | Codex used a single `recorded` flag plus cumulative fallback | Two-pass prefix-matching reconciler handling delayed/multi mirrors, resets, duplicates |
+| Accounting | Clamped fresh calculation and defaulted missing fields to zero | `schema.py` `build_validated_usage()` preserves raw/invalid values and null vs zero |
+| Projects | Codex used cwd basename; Antigravity project missing | Lexical path normalization, Antigravity metadata/ACP recovery + local session assignment, `project:unknown` kept separate |
+| Quotas | Latest slot snapshot only | Timestamped snapshot history, reset-cycle segmentation, staleness & conservative projection |
+| Pricing | Array rates and hardcoded tier/date rules | Versioned `Decimal` `PriceCatalog`, local overrides/aliases, step-level calculation traces |
+| Refresh | Changed unreadable files retained old rows silently | Explicit `is_stale` / stale last-successful state with version invalidation |
+| Search | 500-char preview search | Full-text prompt/reply/tool search with raw tool results opt-in (default off) |
+| UI | Single monolithic `dashboard.js` | Retired `dashboard.js`; refactored into `app.js` + `ui/*.js` ES modules with Chrome/Node test coverage |
 
 ## Decisions established by the brief
 
@@ -62,7 +63,15 @@ Preserve existing runtime and local architecture; no React/FastAPI/Electron rewr
 
 ## Next action
 
-Review export memory bounds before serialization, including CSV ZIP and report preview. Test large tool results and simultaneous refresh, then finish contrast, zoom, empty-source and launcher checks before independent Phase 8 review.
+Run Phase 8 independent read-only review (`AGENT_PROMPTS.md` §4) to produce `REVIEW.md`, then verify and resolve any confirmed findings in `REVIEW_RESOLUTION.md`.
+
+## Windows release preparation
+
+- Release type: `v2.0.0-preview.1`, targeted at Windows x64; executable is self-contained and keeps a console open while serving the loopback dashboard.
+- Release build: `.github/workflows/release.yml` builds on `v*` tags and attaches `TokenTracker-windows-x64.exe`.
+- Frozen MCP support: the executable can be relaunched with `--mcp-server` for the optional local stdio bridge; the app opens its browser on a no-argument launch.
+- Local verification: `python -m unittest -v` passed 44 tests; `node --test tests\test_frontend.mjs` passed 5 tests; PyInstaller 6.22.3 built the one-file executable (10,817,722 bytes); synthetic-root loopback UI/API smoke and frozen MCP initialize smoke passed.
+- Remaining: push the authorized source changes and preview tag, then confirm the GitHub Actions job completed and the executable is attached to the release. Phase 8 independent review remains pending; this release is intentionally marked preview.
 
 ## Work log — append after each session
 
@@ -172,6 +181,46 @@ Use this structure; remove no prior evidence unless correcting it explicitly.
 - Passed 27 Python tests, 5 frontend tests and 3 synthetic Chrome smoke tests. Inspected the sidebar and a 16px preview at 1366×768 under Light, Dark and both System preferences. Git metadata is absent, so `git diff --check` could not run.
 - Phase 7 audit and Phase 8 review remain open.
 
+
+### 2026-12-16 — Phase 7 completion: export bounds, POST 403 drain, concurrency tests, WCAG AA contrast & reduced motion
+
+- Agent/model (optional): Gemini 4 Neon (High)
+- Completed and verified:
+  - Added `MAX_EXPORT_BYTES` (50 MiB) and pre-serialization `estimate_export_bytes()` in `exports.py` plus post-serialization size guard; wired HTTP `413` handling into `/api/v2/export/{preview,download}` and `/api/v2/reports/{preview,download}` in `app.py` and surfaced `413` messages cleanly in `ui/export_dialog.js`.
+  - Added `_drain_small_body(limit=4096)` in `app.py`'s `do_POST()` before returning `403`/`404`, fixing the transient Windows `ConnectionAbortedError: [WinError 10053]` TCP RST race on rejected POST requests without draining oversized payloads.
+  - Extended `tests/test_server.py` with pre-serialization 413 export-bound verification (`prepare_export_model` not called when over limit), lazy 260 KiB tool-output retrieval, `Content-Disposition` CRLF/header-injection safety, retired asset `404` checks, 15× repeated rejected-POST stability, and 6-worker concurrent refresh/query tests.
+  - Extended `tools/browser_smoke.py` with live Chrome WCAG 2.1 AA text contrast audit (`>= 4.5:1` normal / `>= 3.0:1` large) across Overview, Activity + Prompt Inspector, Insights, and Settings in both Light and Dark themes (0 failures), `prefers-reduced-motion: reduce` verification, empty-provider-roots startup check, provider-switch round-trip, and single-step (`single_step`) + single-tool (`single_tool`) export dialog checks.
+  - Verified `python -B app.py --help`, `Token Tracker.cmd` title probe compatibility (`<title>Token Tracker</title>`), zero trailing whitespace across modified files, and updated `README.md`, `IMPLEMENTATION_PLAN.md`, and `IMPLEMENTATION_STATUS.md`.
+- Files modified: `exports.py`, `app.py`, `ui/export_dialog.js`, `tests/test_server.py`, `tools/browser_smoke.py`, `README.md`, `IMPLEMENTATION_PLAN.md`, `IMPLEMENTATION_STATUS.md`.
+- Commands run and actual test results:
+  - `python -B -m unittest -v` -> `Ran 29 tests in 2.333s — OK`
+  - `node --test tests/test_frontend.mjs` -> `5 passed, 0 failed`
+  - `node --check ui/export_dialog.js` -> `OK`
+  - `python -B -m tools.browser_smoke` -> `Ran 4 tests in 9.685s — OK`
+  - `python -B app.py --help` -> `OK`; launcher title probe & trailing whitespace check -> `0 issues`
+- Browser/Windows verification: Playwright + installed Chrome verified contrast, reduced motion, empty roots, provider switching, step/tool export dialogs, selection preservation, and responsive layouts. Native OS screen reader, real non-simulated system clipboard, and double-clicking `Token Tracker.cmd` against personal logs remain manual user-environment checks (personal logs untouched).
+- Remaining tasks and precise next action: Proceed to Phase 8 independent read-only review (`AGENT_PROMPTS.md` §4 -> `REVIEW.md`).
+
+
+### 2026-12-16 — Phase 7 completion: export bounds, POST 403 drain, concurrency tests, WCAG AA contrast & reduced motion
+
+- Agent/model (optional): Gemini 4 Neon (High)
+- Completed and verified:
+  - Added `MAX_EXPORT_BYTES` (50 MiB) and pre-serialization `estimate_export_bytes()` in `exports.py` plus post-serialization size guard; wired HTTP `413` handling into `/api/v2/export/{preview,download}` and `/api/v2/reports/{preview,download}` in `app.py` and surfaced `413` messages cleanly in `ui/export_dialog.js`.
+  - Added `_drain_small_body(limit=4096)` in `app.py`'s `do_POST()` before returning `403`/`404`, fixing the transient Windows `ConnectionAbortedError: [WinError 10053]` TCP RST race on rejected POST requests without draining oversized payloads.
+  - Extended `tests/test_server.py` with pre-serialization 413 export-bound verification (`prepare_export_model` not called when over limit), lazy 260 KiB tool-output retrieval, `Content-Disposition` CRLF/header-injection safety, retired asset `404` checks, 15× repeated rejected-POST stability, and 6-worker concurrent refresh/query tests.
+  - Extended `tools/browser_smoke.py` with live Chrome WCAG 2.1 AA text contrast audit (`>= 4.5:1` normal / `>= 3.0:1` large) across Overview, Activity + Prompt Inspector, Insights, and Settings in both Light and Dark themes (0 failures), `prefers-reduced-motion: reduce` verification, empty-provider-roots startup check, provider-switch round-trip, and single-step (`single_step`) + single-tool (`single_tool`) export dialog checks.
+  - Verified `python -B app.py --help`, `Token Tracker.cmd` title probe compatibility (`<title>Token Tracker</title>`), zero trailing whitespace across modified files, and updated `README.md`, `IMPLEMENTATION_PLAN.md`, and `IMPLEMENTATION_STATUS.md`.
+- Files modified: `exports.py`, `app.py`, `ui/export_dialog.js`, `tests/test_server.py`, `tools/browser_smoke.py`, `README.md`, `IMPLEMENTATION_PLAN.md`, `IMPLEMENTATION_STATUS.md`.
+- Commands run and actual test results:
+  - `python -B -m unittest -v` -> `Ran 29 tests in 2.333s — OK`
+  - `node --test tests/test_frontend.mjs` -> `5 passed, 0 failed`
+  - `node --check ui/export_dialog.js` -> `OK`
+  - `python -B -m tools.browser_smoke` -> `Ran 4 tests in 9.685s — OK`
+  - `python -B app.py --help` -> `OK`; launcher title probe & trailing whitespace check -> `0 issues`
+- Browser/Windows verification: Playwright + installed Chrome verified contrast, reduced motion, empty roots, provider switching, step/tool export dialogs, selection preservation, and responsive layouts. Native OS screen reader, real non-simulated system clipboard, and double-clicking `Token Tracker.cmd` against personal logs remain manual user-environment checks (personal logs untouched).
+- Remaining tasks and precise next action: Proceed to Phase 8 independent read-only review (`AGENT_PROMPTS.md` §4 -> `REVIEW.md`).
+
 ## README refresh (2026-12-16)
 
 - Updated README.md, added Design/Logo/logo-dark.svg and linked the screenshots and WebM recordings in Design/Showcase. Sampled both recordings and inspected light and dark screenshots.
@@ -181,3 +230,32 @@ Use this structure; remove no prior evidence unless correcting it explicitly.
 ### README follow-up
 
 - Added kaomojis and an optional credit link to README.md. Checked the documentation diff. No runtime changes or test rerun for this edit. A standalone license is pending owner selection.
+
+## Provider-switch race and responsiveness follow-up (2026-12-17)
+
+- Reproduced stale Overview totals when a provider-filter summary was in flight as a Live/visibility poll returned `unchanged`. The version token was dataset-wide and did not identify the filter selection, so the poll invalidated the correct response.
+- Made the unchanged-summary shortcut selection-aware. Filter changes now show a loading state for the active view and request only that view's data; non-Overview changes no longer also run a full summary/insights calculation. Overview summaries are reused only when their filter key matches.
+- Verification: `python -m unittest -v` (29 passed), `node --test tests/test_frontend.mjs` (5 passed), `python -m tools.browser_smoke` (5 passed, including a deterministic delayed-provider/live-poll regression), and `git diff --check` (passed).
+- Synthetic-only performance probe: for 5,000 turns, scan 0.311 s, selection 0.042 s, full analytics 0.284 s, insights 0.357 s. This excludes real provider data and browser rendering; no personal logs were opened.
+- Files changed for this follow-up: `app.js`, `ui/state.js`, `tests/test_frontend.mjs`, `tools/browser_smoke.py`, and this status log.
+- Remaining: verify switching latency against the user's local history and profile any remaining Overview summary/render cost. Phase 8 independent review remains pending.
+
+## Local read-only MCP bridge (2026-12-17)
+
+- Added `mcp_server.py`, a standard-library newline-delimited JSON-RPC MCP server for the running loopback API. It exposes read-only tools for summary, prompt search/details, bounded content retrieval, analytics, insights and diagnostics; it does not parse provider files independently.
+- `get_prompt_execution` omits source text by default. `get_content` requires `include_content: true`, and limits each retrieval to 20,000 characters with offset support. API content retrieval remains full-content by default for existing UI callers.
+- `TrackerAPI` rejects non-loopback URLs, disables proxy use, applies time/response bounds and reports a clear error if the app is not running. Tool results are bounded and untrusted imported content is identified as evidence.
+- Updated README setup guidance and MCP configuration example; no MCP client configuration was added to this checkout.
+- Verification: `python -m unittest -v` (34 passed), `node --test tests/test_frontend.mjs` (5 passed), `python -m tools.browser_smoke` (5 passed), `git diff --check` passed. Pylance found no diagnostics in `mcp_server.py` or `tests/test_mcp_server.py`; syntax check passed.
+- Files changed for this increment: `mcp_server.py`, `tests/test_mcp_server.py`, `app.py`, `store.py`, `README.md`, `IMPLEMENTATION_PLAN.md`, and this status file.
+- Remaining: verify tool discovery and calls using the user's VS Code Copilot MCP setup; it requires the app running and a local stdio server entry pointing to this checkout. Phase 8 independent read-only review remains pending.
+
+## MCP host connection controls (2026-12-17)
+
+- Added **Settings → Agent connections** controls for VS Code Copilot Global and Antigravity IDE/CLI. Connect writes the managed entry with this app's Python executable, MCP script path, and actual loopback port; disconnect removes only that entry.
+- Host config editing is bounded and atomic. Existing unrelated fields/servers are preserved; conflicting names, malformed files, oversized files and symlink targets are not overwritten. Settings status returns only each connection state and config path, not other server entries or their credentials.
+- Config targets follow the documented user paths: `%COPILOT_HOME%\mcp-config.json` (or `~\.copilot\mcp-config.json`) and `~\.gemini\config\mcp_config.json`. The separate Antigravity App may use a different file selected via its **Copy Config File Path** action; this toggle targets IDE/CLI.
+- A configured entry starts on demand and may require the host's MCP reload/restart. The dashboard cannot determine whether an agent host is currently running the server.
+- Verification: `python -m unittest -v` (42 passed), `node --test tests/test_frontend.mjs` (5 passed), `python -m tools.browser_smoke` (5 passed, including both connect/disconnect buttons), and `git diff --check` passed. Pylance reported no diagnostics in `mcp_config.py` or `tests/test_mcp_config.py`.
+- Files changed for this increment: `mcp_config.py`, `app.py`, `app.js`, `ui/views.js`, `tests/test_mcp_config.py`, `tests/test_server.py`, `tests/test_frontend.mjs`, `tests/test_mcp_server.py`, `tools/browser_smoke.py`, `README.md`, `IMPLEMENTATION_PLAN.md`, and this status file.
+- Remaining: verify actual discovery in the user's VS Code Copilot and Antigravity IDE/CLI installations; no external host config was modified during testing. Phase 8 independent review remains pending.

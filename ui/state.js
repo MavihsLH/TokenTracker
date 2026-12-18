@@ -206,6 +206,10 @@ export function buildSelectionParams(overrides = {}) {
   return { ...params, ...overrides };
 }
 
+export function selectionParamsKey(params) {
+  return JSON.stringify(Object.keys(params).sort().map((key) => [key, params[key]]));
+}
+
 export function applyThemeAndDetail(theme, detailMode) {
   if (theme) {
     appState.theme = theme;

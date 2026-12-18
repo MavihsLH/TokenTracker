@@ -2,3 +2,5 @@ __pycache__/
 *.pyc
 /repomix-output.md
 /user_state_v2.json
+/build/
+/dist/

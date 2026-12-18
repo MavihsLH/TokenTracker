@@ -120,6 +120,15 @@ test('state.js race protection tickets and canonical filter query generation', (
   const p2 = stateMod.buildSelectionParams();
   assert.equal(p2.search_include_tool_results, '1');
 
+  assert.notEqual(
+    stateMod.selectionParamsKey({ providers: 'codex' }),
+    stateMod.selectionParamsKey({ providers: 'antigravity' }),
+  );
+  assert.equal(
+    stateMod.selectionParamsKey({ providers: 'codex', days: 30 }),
+    stateMod.selectionParamsKey({ days: 30, providers: 'codex' }),
+  );
+
   // Reset filters
   stateMod.appState.filters.provider = 'all';
   stateMod.appState.filters.model = '';
@@ -203,6 +212,7 @@ import json, sqlite3, sys, tempfile, time
 from pathlib import Path
 sys.path.insert(0, ${JSON.stringify(projectRoot)})
 from app import create_server
+from mcp_config import MCPConfigManager
 
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
@@ -217,7 +227,12 @@ with tempfile.TemporaryDirectory() as tmp:
         json.dumps({'type': 'token_usage_record', 'timestamp': now - 85, 'payload': {'response_id': 'r1', 'model': 'gpt-6.2-sol', 'usage': {'input_tokens': 1200, 'cached_input_tokens': 800, 'output_tokens': 150, 'reasoning_output_tokens': 50}}}),
         json.dumps({'type': 'event_msg', 'timestamp': now - 80, 'payload': {'type': 'task_complete', 'duration_ms': 2500}}),
     ]) + '\\n', encoding='utf-8')
-    srv = create_server(port=0, codex_home=root/'codex', gemini_home=root/'gemini', in_memory_state=True)
+    mcp_manager = MCPConfigManager(config_paths={
+        'vscode': root/'copilot'/'mcp-config.json',
+        'antigravity': root/'antigravity-mcp'/'mcp_config.json',
+    })
+    srv = create_server(port=0, codex_home=root/'codex', gemini_home=root/'gemini',
+                        in_memory_state=True, mcp_config_manager=mcp_manager)
     print('PORT=' + str(srv.server_port), flush=True)
     srv.serve_forever()
 `;
@@ -323,6 +338,9 @@ with tempfile.TemporaryDirectory() as tmp:
     viewsMod.renderInsights(container, noopCallbacks);
     viewsMod.renderSettings(container, noopCallbacks);
     assert.ok(container.innerHTML.includes('Data sources and diagnostics'));
+    assert.ok(container.innerHTML.includes('Agent connections'));
+    assert.ok(container.innerHTML.includes('data-mcp-host="vscode"'));
+    assert.ok(container.innerHTML.includes('data-mcp-host="antigravity"'));
   } finally {
     proc.kill();
   }

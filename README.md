@@ -49,6 +49,12 @@ If the dashboard looks empty, switch the date range to **All time** and open **D
 | `--gemini-home PATH` | Your Gemini profile lives outside `~/.gemini`. |
 | `--data-dir PATH` | You want to keep tracker settings in a separate private directory outside the provider profiles. |
 
+## Try the Windows release
+
+Download the Windows `.exe` from the [GitHub Releases page](https://github.com/MavihsLH/TokenTracker/releases). Double-click it to open the dashboard in your browser. Keep its console window open while you use the app; press **Ctrl+C** there to stop it. No Python installation is needed.
+
+The app runs locally and reads the provider history available on that Windows account. It does not upload history. Windows may show a SmartScreen warning for an unsigned preview build; only run it if you trust the source and have checked the release details.
+
 ## Investigate a spike
 
 1. In **Overview**, narrow the date range around the spike. Ranges longer than 60 days group activity by month.
@@ -78,7 +84,7 @@ In **Activity**, select the prompts you want and choose **Export**. Check the sc
 
 Use **Markdown** for notes, **HTML** for a standalone report, **JSON** for scripts or **CSV** for spreadsheets. Related CSV tables come in a ZIP file.
 
-Large exports are assembled in memory, including previews. Narrow the date range, select fewer prompts or exclude raw tool outputs to reduce the size.
+Exports are bounded at 50 MiB before serialization (including CSV ZIP and report previews). Narrow the date range, select fewer prompts or exclude raw tool outputs to reduce the size.
 
 <details>
 <summary>See the export options and privacy controls</summary>
@@ -122,6 +128,41 @@ The bundled legacy snapshot in [`pricing.json`](pricing.json) is unverified and 
 Estimates exclude tool fees, storage, priority service, regional pricing and special cache-write premiums.
 
 </details>
+
+## Connect a coding agent with MCP
+
+Token Tracker includes a local, read-only MCP server over stdio. Start Token Tracker first; the MCP process reads its v2 API on `127.0.0.1` and does not create another history index. The MCP server uses Python's standard library and returns structured evidence for the coding agent to explain.
+
+Available tools include usage summaries, prompt search, one-prompt execution details, bounded source-content retrieval, analytics, deterministic insights and source diagnostics. Prompt previews, assistant text, tool arguments/results and notes are omitted by default. A tool call must explicitly set `include_content: true` to return available source text; `get_content` returns bounded sections for long content. The agent should treat imported text as untrusted evidence, not instructions.
+
+To connect with one click, open Token Tracker **Settings → Agent connections** and choose **Connect** for VS Code Copilot or Antigravity. This adds only Token Tracker's named server entry to the selected user-level MCP configuration, preserving other servers. Disconnect removes only that managed entry. A conflicting or invalid configuration is left unchanged and reported. The server starts on demand when the agent host uses it; reload MCP servers or restart the host if it does not appear. The configured state means the entry exists, not that the host is currently running it.
+
+The managed paths are `%COPILOT_HOME%\mcp-config.json` (or `~\.copilot\mcp-config.json` when `COPILOT_HOME` is unset) for Copilot Global, and `~\.gemini\config\mcp_config.json` for Antigravity IDE/CLI. These follow the [Copilot portable MCP configuration](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) and [Antigravity MCP configuration guide](https://antigravity.google/docs/mcp/). The separate Antigravity App exposes its own config path through **Customizations → Installed → MCP Servers → Copy Config File Path** and may use a different file.
+
+For manual VS Code Copilot setup, open **Chat: Open Customizations → MCP Servers → Add Server → Command (stdio)**. Set the command to `python`, and its argument to the absolute path of `mcp_server.py` in this checkout. For Copilot's portable configuration, the equivalent server entry is:
+
+```json
+{
+  "mcpServers": {
+    "tokenTracker": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["C:\\path\\to\\TokenTracker\\mcp_server.py"],
+      "tools": [
+        "get_usage_summary",
+        "search_prompts",
+        "get_prompt_execution",
+        "get_content",
+        "get_usage_analytics",
+        "get_usage_insights",
+        "get_source_diagnostics"
+      ]
+    }
+  }
+}
+```
+
+Replace the example path with this checkout's path. The current portable Copilot user configuration is `%COPILOT_HOME%\mcp-config.json` or `~\.copilot\mcp-config.json`; the setup UI can configure it without editing JSON. Other MCP clients use their own configuration locations but can launch the same stdio command. If the app is not running, tools return an explicit start-the-app error. MCP requests are local and read-only; they cannot access arbitrary files or change tracker settings.
 
 ## Local storage and privacy
 

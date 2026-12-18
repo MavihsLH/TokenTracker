@@ -4,7 +4,7 @@ Status: design target, not implemented. Inspiration: the clarity of Screen Time,
 
 ## 1. Product experience
 
-The product has two rhythms: a quick daily check and a deeper investigation of a particular coding task. The first screen should answer “what happened?” in seconds; the inspector should answer “how?” without losing the user's position. A user unfamiliar with tokens must understand cost, cache and context without leaving the relevant screen. Experts should have exact values, provenance and raw evidence one interaction away.
+The product has two rhythms: a quichttp://127.0.0.1:8001/k daily check and a deeper investigation of a particular coding task. The first screen should answer “what happened?” in seconds; the inspector should answer “how?” without losing the user's position. A user unfamiliar with tokens must understand cost, cache and context without leaving the relevant screen. Experts should have exact values, provenance and raw evidence one interaction away.
 
 Design principles: clarity before decoration; hierarchy before cards; measured values before judgment; one primary action per context; stable layout during live updates; progressive disclosure rather than hidden essentials. Never use gradients, hero marketing, glass panels, rainbow palettes, excessive radius or shadow, generic AI slogans, arbitrary productivity scores or decorative badges. Use concise product copy and informative empty states.
 

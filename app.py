@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -19,6 +20,7 @@ from analytics import (
     run_cost_simulator,
 )
 from exports import ALL_EXPORT_SECTIONS, EXPORT_PRESETS, REDACTION_DISCLAIMER, execute_export
+from mcp_config import MCPConfigError, MCPConfigManager
 from schema import SCHEMA_VERSION
 from store import LocalStateStore, Repository, SelectionQuery, default_user_data_dir
 
@@ -147,6 +149,13 @@ class Handler(BaseHTTPRequestHandler):
         setattr(self.server, "repo", repo)
         return repo
 
+    @property
+    def _mcp_config_manager(self) -> MCPConfigManager:
+        manager = getattr(self.server, "mcp_config_manager", None)
+        if not isinstance(manager, MCPConfigManager):
+            raise RuntimeError("MCP configuration manager is not initialized.")
+        return manager
+
     def _allowed_hosts(self) -> set[str]:
         port = self.server.server_port
         return {f"127.0.0.1:{port}", f"localhost:{port}"}
@@ -204,6 +213,8 @@ class Handler(BaseHTTPRequestHandler):
     def _send_export_response(self, res: dict[str, Any], delivery: str | None = None) -> None:
         if res.get("conflict"):
             return self.reply_json(409, res)
+        if res.get("too_large"):
+            return self.reply_json(413, res)
         if delivery == "json":
             return self.reply_json(
                 200,
@@ -282,13 +293,30 @@ class Handler(BaseHTTPRequestHandler):
 
         self.reply(404)
 
+    def _drain_small_body(self, limit: int = 4096) -> None:
+        """Drain tiny request bodies before returning 403/404 to prevent Windows TCP RST races."""
+        raw_len = self.headers.get("Content-Length")
+        if raw_len is None:
+            return
+        try:
+            length = int(raw_len)
+        except ValueError:
+            return
+        if 0 < length <= limit:
+            try:
+                self.rfile.read(length)
+            except OSError:
+                pass
+
     def do_POST(self) -> None:
         route = urlsplit(self.path)
         path = route.path
         if not path.startswith("/api/v2/"):
+            self._drain_small_body()
             return self.reply(404)
         ok, code, msg = self._check_api_headers(require_origin=True)
         if not ok:
+            self._drain_small_body()
             return self.reply_error(code, "forbidden", msg)
         body, err = self._read_json_body()
         if err is not None:
@@ -583,7 +611,11 @@ class Handler(BaseHTTPRequestHandler):
             turn_id = unquote(path[len("/api/v2/turns/") :])
             if not turn_id or "/" in turn_id:
                 return self.reply_error(400, "invalid_turn_id", "Invalid turn identifier")
-            detail = repo.get_turn_detail(turn_id)
+            if str(params.get("refresh", "0")) == "1":
+                provider_id = turn_id.split(":", 1)[0]
+                repo.refresh([provider_id] if provider_id in ("codex", "antigravity") else None)
+            include_content = str(params.get("include_content", "1")).lower() in ("1", "true", "yes")
+            detail = repo.get_turn_detail(turn_id, include_content=include_content)
             if detail is None:
                 return self.reply_error(404, "turn_not_found", "Requested turn was not found")
             return self.reply_json(
@@ -602,6 +634,25 @@ class Handler(BaseHTTPRequestHandler):
             c_obj = repo.get_content(content_id)
             if c_obj is None:
                 return self.reply_error(404, "content_not_found", "Requested content record was not found")
+            if "max_chars" in params or "offset" in params:
+                try:
+                    offset = int(params.get("offset") or 0)
+                    max_chars = int(params.get("max_chars") or 20000)
+                except (TypeError, ValueError):
+                    return self.reply_error(400, "invalid_content_range", "Content offset and max_chars must be integers.")
+                if offset < 0 or offset > 100_000_000 or not 1 <= max_chars <= 50000:
+                    return self.reply_error(400, "invalid_content_range", "Content range is outside the supported bounds.")
+                full_text = c_obj.get("content")
+                if isinstance(full_text, str):
+                    start = min(offset, len(full_text))
+                    end = min(len(full_text), start + max_chars)
+                    c_obj["content"] = full_text[start:end]
+                    c_obj["content_range"] = {
+                        "start_char": start,
+                        "end_char": end,
+                        "total_chars": len(full_text),
+                        "truncated": end < len(full_text),
+                    }
             return self.reply_json(
                 200,
                 {
@@ -657,6 +708,7 @@ class Handler(BaseHTTPRequestHandler):
                     "schema_version": SCHEMA_VERSION,
                     "dataset_version": repo.version,
                     "state": snap,
+                    "mcp_connections": self._mcp_config_manager.statuses(),
                     "pricing_catalog": {
                         "version": repo.catalog.version,
                         "records": [r.to_dict() for r in repo.catalog.records],
@@ -706,6 +758,8 @@ class Handler(BaseHTTPRequestHandler):
             res = execute_export(repo, body, preview_only=True)
             if res.get("conflict"):
                 return self.reply_json(409, res)
+            if res.get("too_large"):
+                return self.reply_json(413, res)
             return self.reply_json(200, res)
 
         if path == "/api/v2/export/download":
@@ -716,6 +770,8 @@ class Handler(BaseHTTPRequestHandler):
             res = build_periodic_report(repo, body, preview_only=True)
             if res.get("conflict"):
                 return self.reply_json(409, res)
+            if res.get("too_large"):
+                return self.reply_json(413, res)
             return self.reply_json(200, res)
 
         if path == "/api/v2/reports/download":
@@ -755,6 +811,23 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/v2/settings":
             action = str(body.get("action") or "update_preferences")
+            if action in ("mcp_connect", "mcp_disconnect"):
+                host = str(body.get("host") or "")
+                try:
+                    connection = (
+                        self._mcp_config_manager.connect(host)
+                        if action == "mcp_connect"
+                        else self._mcp_config_manager.disconnect(host)
+                    )
+                except MCPConfigError as exc:
+                    return self.reply_error(exc.status, exc.code, str(exc))
+                except OSError:
+                    return self.reply_error(
+                        500,
+                        "mcp_config_io_failed",
+                        "Token Tracker could not access the selected MCP configuration.",
+                    )
+                return self.reply_json(200, {"connection": connection})
             try:
                 if action == "update_preferences":
                     prefs = repo.local_state.update_preferences(body.get("preferences") or body)
@@ -824,6 +897,7 @@ def create_server(
     gemini_home: Path | None = None,
     data_dir: Path | None = None,
     in_memory_state: bool = False,
+    mcp_config_manager: MCPConfigManager | None = None,
 ) -> ThreadingHTTPServer:
     c_home = codex_home or Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
     g_home = (gemini_home or (Path.home() / ".gemini")).resolve()
@@ -838,10 +912,22 @@ def create_server(
     repo = Repository(roots, local_state=state_store)
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.repo = repo  # type: ignore[attr-defined]
+    config_manager = mcp_config_manager or MCPConfigManager()
+    config_manager.set_tracker_port(server.server_port)
+    server.mcp_config_manager = config_manager  # type: ignore[attr-defined]
     return server
 
 
 def main() -> None:
+    if getattr(sys, "frozen", False):
+        if sys.argv[1:] == ["--mcp-server"]:
+            from mcp_server import main as mcp_main
+
+            mcp_main()
+            return
+        if not sys.argv[1:]:
+            sys.argv.append("--open")
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--open", action="store_true", help="Launch the dashboard in your browser")

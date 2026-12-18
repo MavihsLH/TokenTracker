@@ -21,6 +21,8 @@ from schema import (
 )
 from store import Repository, ResolvedSelection, SelectionQuery, aggregate_canonical
 
+MAX_EXPORT_BYTES = 50 * 1024 * 1024  # 50 MiB upper bound on in-memory export assembly
+
 ALL_EXPORT_SECTIONS = (
     "prompt",
     "assistant_response",
@@ -1499,12 +1501,99 @@ def serialize_html(model: dict[str, Any]) -> str:
     return "\n".join(parts)
 
 
+def estimate_export_bytes(
+    repo: Repository,
+    selection: ResolvedSelection,
+    config: dict[str, Any],
+) -> int:
+    """Fast pre-serialization upper-bound byte estimate using stored content sizes.
+
+    Runs before `prepare_export_model()` so oversized selections are rejected before
+    redacting or assembling large strings/ZIP archives in memory.
+    """
+    sections = set(config["sections"])
+    fmt = config["format"]
+    content_bytes = 0
+
+    if "prompt" in sections:
+        for tr in selection.turns:
+            if tr.prompt_content_id and tr.prompt_content_id in repo.contents:
+                content_bytes += repo.contents[tr.prompt_content_id].byte_length or 0
+
+    if "assistant_response" in sections:
+        for st in selection.steps:
+            if st.assistant_content_id and st.assistant_content_id in repo.contents:
+                content_bytes += repo.contents[st.assistant_content_id].byte_length or 0
+
+    if "tool_arguments" in sections and not config["privacy"].get("strip_tool_targets"):
+        for tc in selection.tool_calls:
+            if tc.args_content_id and tc.args_content_id in repo.contents:
+                content_bytes += repo.contents[tc.args_content_id].byte_length or 0
+
+    if "tool_results" in sections:
+        for trs in selection.tool_results:
+            if trs.byte_length:
+                content_bytes += trs.byte_length
+            elif trs.content_id and trs.content_id in repo.contents:
+                content_bytes += repo.contents[trs.content_id].byte_length or 0
+
+    if "annotations" in sections:
+        ann_map = repo.local_state.snapshot().get("annotations") or {}
+        for tr in selection.turns:
+            ann = ann_map.get(tr.id)
+            if isinstance(ann, dict) and ann.get("notes"):
+                content_bytes += len(str(ann["notes"]).encode("utf-8", "ignore"))
+
+    structural = (
+        4096
+        + len(selection.turns) * 650
+        + (len(selection.steps) * 450 if ("steps" in sections or "waterfall" in sections or selection.is_tool_associated_scope) else 0)
+        + (len(selection.tool_calls) * 320 if ("tool_names" in sections or "tool_arguments" in sections or "tool_results" in sections or selection.is_tool_associated_scope) else 0)
+        + (len(selection.tool_results) * 240 if ("tool_results" in sections or "tool_names" in sections) else 0)
+    )
+
+    # JSON indentation and HTML escaping/tags expand raw content modestly
+    factor = 1.45 if fmt == "json" else (1.35 if fmt == "html" else 1.15)
+    return int((content_bytes + structural) * factor)
+
+
+def _too_large_response(
+    *,
+    dataset_version: int,
+    estimated_bytes: int,
+    max_bytes: int,
+    selection: ResolvedSelection,
+) -> dict[str, Any]:
+    mb_est = estimated_bytes / (1024 * 1024)
+    mb_max = max_bytes / (1024 * 1024)
+    return {
+        "conflict": False,
+        "too_large": True,
+        "dataset_version": dataset_version,
+        "estimated_bytes": estimated_bytes,
+        "max_bytes": max_bytes,
+        "selected_counts": {
+            "turns": len(selection.turns),
+            "steps": len(selection.steps),
+            "tool_calls": len(selection.tool_calls),
+            "tool_results": len(selection.tool_results),
+            "sessions": len(selection.sessions),
+            "projects": len(selection.projects),
+        },
+        "message": (
+            f"Export exceeds the local size limit (estimated {mb_est:.1f} MiB, limit {mb_max:.1f} MiB). "
+            "Narrow the date range, select fewer prompts, or uncheck raw tool outputs/arguments."
+        ),
+    }
+
+
 def execute_export(
     repo: Repository,
     request_spec: dict[str, Any],
     *,
     preview_only: bool = False,
     insights_override: list[dict[str, Any]] | None = None,
+    max_bytes: int = MAX_EXPORT_BYTES,
 ) -> dict[str, Any]:
     """Unified entry point for export preview and export download/copy."""
     expected_ver = request_spec.get("expected_dataset_version")
@@ -1522,6 +1611,16 @@ def execute_export(
     query_dict = request_spec.get("selection") if isinstance(request_spec.get("selection"), dict) else request_spec
     query = SelectionQuery.from_dict(query_dict)
     selection = repo.resolve_selection(query)
+
+    est_bytes = estimate_export_bytes(repo, selection, config)
+    if est_bytes > max_bytes:
+        return _too_large_response(
+            dataset_version=selection.dataset_version,
+            estimated_bytes=est_bytes,
+            max_bytes=max_bytes,
+            selection=selection,
+        )
+
     model = prepare_export_model(repo, selection, config, insights_override=insights_override)
 
     fmt = config["format"]
@@ -1554,6 +1653,14 @@ def execute_export(
         else:
             text_out = raw_bytes.decode("utf-8-sig", "replace")
 
+    if len(raw_bytes) > max_bytes:
+        return _too_large_response(
+            dataset_version=model["dataset_version"],
+            estimated_bytes=len(raw_bytes),
+            max_bytes=max_bytes,
+            selection=selection,
+        )
+
     filename = build_safe_filename(query.scope_kind, query.providers, ext)
 
     if preview_only:
@@ -1561,6 +1668,7 @@ def execute_export(
         is_trunc = len(text_out) > preview_cap
         return {
             "conflict": False,
+            "too_large": False,
             "dataset_version": model["dataset_version"],
             "filename": filename,
             "format": fmt,
@@ -1580,6 +1688,7 @@ def execute_export(
 
     return {
         "conflict": False,
+        "too_large": False,
         "dataset_version": model["dataset_version"],
         "filename": filename,
         "format": fmt,

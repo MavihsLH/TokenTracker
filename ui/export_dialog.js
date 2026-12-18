@@ -222,8 +222,8 @@ export async function openExportDialog(initialContext = {}) {
         await copyTextToClipboard(res.text, `Copied ${res.filename} to clipboard`);
       }
     } catch (err) {
-      if (err.status === 409) {
-        dialogState.conflictError = err.payload?.message || 'Dataset changed since preview. Click Refresh Preview.';
+      if (err.status === 409 || err.status === 413) {
+        dialogState.conflictError = err.payload?.message || 'Export could not be generated. Adjust options and retry.';
         renderDialog();
       } else {
         showToast(`Copy failed: ${err.message}`);
@@ -241,9 +241,9 @@ export async function openExportDialog(initialContext = {}) {
         headers: { 'X-Tracker': 'local', 'Content-Type': 'application/json' },
         body: JSON.stringify(buildRequestBody(true)),
       });
-      if (res.status === 409) {
-        const conflictJson = await res.json();
-        dialogState.conflictError = conflictJson.message || 'Dataset changed since preview. Click Refresh Preview.';
+      if (res.status === 409 || res.status === 413) {
+        const errJson = await res.json();
+        dialogState.conflictError = errJson.message || 'Export could not be generated. Adjust options and retry.';
         renderDialog();
         return;
       }

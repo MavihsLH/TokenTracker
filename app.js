@@ -17,6 +17,7 @@ import {
   appState,
   buildSelectionParams,
   nextRequestTicket,
+  selectionParamsKey,
 } from './ui/state.js';
 import {
   bindInspectorEvents,
@@ -37,6 +38,7 @@ const VIEW_TITLES = {
 };
 
 const viewContainer = document.getElementById('viewContainer');
+let summarySelectionKey = null;
 
 const callbacks = {
   navigate(viewName, { filtersChanged = false } = {}) {
@@ -47,7 +49,8 @@ const callbacks = {
     syncNavHighlight();
     if (filtersChanged) {
       syncGlobalFilterDom();
-      loadSummary();
+      callbacks.onFiltersChanged();
+      return;
     }
     loadActiveView();
   },
@@ -55,8 +58,22 @@ const callbacks = {
     syncGlobalFilterDom();
   },
   onFiltersChanged() {
-    loadSummary({ checkUnchanged: false });
-    loadActiveView();
+    if (appState.view === 'overview') {
+      appState.summaryData = null;
+      renderOverview(viewContainer, callbacks);
+      loadSummary({ checkUnchanged: false });
+    } else if (appState.view === 'activity') {
+      appState.activityData = null;
+      loadActivityData();
+    } else if (appState.view === 'analytics') {
+      appState.analyticsData = null;
+      appState.toolsAnalyticsData = null;
+      loadAnalyticsData();
+    } else if (appState.view === 'insights') {
+      appState.insightsData = null;
+      renderInsights(viewContainer, callbacks);
+      loadInsightsData();
+    }
   },
   reloadActivity(opts = {}) {
     loadActivityData(opts);
@@ -68,7 +85,7 @@ const callbacks = {
     loadInsightsData();
   },
   reloadSettings() {
-    loadSettingsData();
+    return loadSettingsData();
   },
   refreshAll(manual = false) {
     performRefresh(manual);
@@ -201,9 +218,14 @@ async function loadSummary({ checkUnchanged = false } = {}) {
   const refreshBtn = document.getElementById('refreshNowBtn');
   refreshBtn?.classList.add('busy');
   try {
-    const params = buildSelectionParams(
-      checkUnchanged && appState.datasetVersion ? { v: appState.datasetVersion } : {},
-    );
+    const selectionParams = buildSelectionParams();
+    const selectionKey = selectionParamsKey(selectionParams);
+    const canCheckUnchanged = checkUnchanged
+      && appState.datasetVersion
+      && summarySelectionKey === selectionKey;
+    const params = canCheckUnchanged
+      ? { ...selectionParams, v: appState.datasetVersion }
+      : selectionParams;
     const res = await apiGet('/api/v2/summary', params, ticket.signal);
     if (!ticket.isCurrent()) return false;
     appState.lastSyncedAt = new Date();
@@ -212,6 +234,7 @@ async function loadSummary({ checkUnchanged = false } = {}) {
       return false;
     }
     appState.datasetVersion = res.dataset_version;
+    summarySelectionKey = selectionKey;
     appState.summaryData = res;
     if (res.preferences) {
       appState.searchIncludeToolResults = Boolean(res.preferences.search_include_tool_results);
@@ -399,6 +422,9 @@ function showViewError(view, error) {
 
 async function loadInsightsData() {
   const ticket = nextRequestTicket('insights', true);
+  if (!appState.insightsData && appState.view === 'insights') {
+    renderInsights(viewContainer, callbacks);
+  }
   try {
     const params = buildSelectionParams({
       include_dismissed: appState.showDismissedInsights ? '1' : '0',
@@ -435,7 +461,10 @@ async function loadSettingsData() {
 
 function loadActiveView() {
   if (appState.view === 'overview') {
-    if (appState.summaryData) renderOverview(viewContainer, callbacks);
+    const selectionKey = selectionParamsKey(buildSelectionParams());
+    if (appState.summaryData && summarySelectionKey === selectionKey) {
+      renderOverview(viewContainer, callbacks);
+    }
     else loadSummary();
   } else if (appState.view === 'activity') {
     loadActivityData();
