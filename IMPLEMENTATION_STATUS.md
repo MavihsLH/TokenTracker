@@ -1,6 +1,6 @@
 # Token Tracker 2.0 — Implementation status
 
-Last updated: 2026-12-17. Living checkpoint of actual verified v2 implementation in the live repository. Update after every verified increment; do not mark items complete based solely on specification text.
+Last updated: 2026-12-18. Living checkpoint of actual verified v2 implementation in the live repository. Update after every verified increment; do not mark items complete based solely on specification text.
 
 ## Current state
 
@@ -65,13 +65,14 @@ Preserve existing runtime and local architecture; no React/FastAPI/Electron rewr
 
 Run Phase 8 independent read-only review (`AGENT_PROMPTS.md` §4) to produce `REVIEW.md`, then verify and resolve any confirmed findings in `REVIEW_RESOLUTION.md`.
 
-## Windows release preparation
+## Windows preview release
 
 - Release type: `v2.0.0-preview.1`, targeted at Windows x64; executable is self-contained and keeps a console open while serving the loopback dashboard.
 - Release build: `.github/workflows/release.yml` builds on `v*` tags and attaches `TokenTracker-windows-x64.exe`.
 - Frozen MCP support: the executable can be relaunched with `--mcp-server` for the optional local stdio bridge; the app opens its browser on a no-argument launch.
 - Local verification: `python -m unittest -v` passed 44 tests; `node --test tests\test_frontend.mjs` passed 5 tests; PyInstaller 6.22.3 built the one-file executable (10,817,722 bytes); synthetic-root loopback UI/API smoke and frozen MCP initialize smoke passed.
-- Remaining: push the authorized source changes and preview tag, then confirm the GitHub Actions job completed and the executable is attached to the release. Phase 8 independent review remains pending; this release is intentionally marked preview.
+- Published at https://github.com/MavihsLH/TokenTracker/releases/tag/v2.0.0-preview.1. GitHub Actions run 50258735921 succeeded and attached `TokenTracker-windows-x64.exe` (10,754,069 bytes; SHA-256 `b055768e4bce654914735a632696b686aedc46af314d9e39c936d9a9e2dc7c9a`).
+- Phase 8 independent review remains pending; this release is intentionally marked preview.
 
 ## Work log — append after each session
 
